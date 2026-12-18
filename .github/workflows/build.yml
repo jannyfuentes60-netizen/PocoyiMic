@@ -1,0 +1,45 @@
+name: Build PocoyiMic
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+          channel: stable
+      - name: Dependencias
+        run: flutter pub get
+      - name: Analizar
+        run: flutter analyze
+      - name: Compilar APK arm64
+        run: flutter build apk --release --target-platform android-arm64
+      - name: Preparar release
+        run: |
+          VERSION=$(grep '^version:' pubspec.yaml | sed 's/version: //' | cut -d+ -f1)
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/pocoyimic_v${VERSION}-arm64.apk"
+          cd dist
+          sha256sum *.apk > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+      - name: Publicar prueba
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: prueba
+          name: PocoyiMic ${{ env.VERSION }} (prueba)
+          prerelease: true
+          files: dist/*
